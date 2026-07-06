@@ -38,7 +38,104 @@ const REROLL_COST = 5;
 let state = null;
 let overlayRenderer = null;   // re-invoked on language switch so open overlays re-render
 
+// ---------- save / resume ----------
+// Jokers, bosses and planets hold functions, so only their ids are saved
+// and the objects are looked up again on load.
+const SAVE_KEY = 'balatra-save';
+
+function save() {
+    if (!state) return;
+    // never persist mid-animation or finished runs
+    if (state.phase === 'scoring' || state.phase === 'gameover' || state.phase === 'won') return;
+    const s = {
+        version: 1,
+        phase: state.phase,
+        ante: state.ante,
+        round: state.round,
+        blindIndex: state.blindIndex,
+        bossId: state.boss.id,
+        money: state.money,
+        jokerIds: state.jokers.map(j => j.id),
+        handLevels: state.handLevels,
+        deck: state.deck,
+        hand: state.hand,
+        handsLeft: state.handsLeft,
+        discardsLeft: state.discardsLeft,
+        roundScore: state.roundScore,
+        target: state.target,
+        sortMode: state.sortMode,
+        endless: state.endless,
+        bestHandScore: state.bestHandScore,
+        shopItems: state.shopItems.map(it => it.kind === 'joker'
+            ? { kind: 'joker', id: it.joker.id, sold: !!it.sold }
+            : { kind: 'planet', hand: it.planet.hand, cost: it.cost, sold: !!it.sold }),
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
+}
+
+function clearSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* storage unavailable */ }
+}
+
+function loadSave() {
+    let s;
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        s = JSON.parse(raw);
+    } catch (e) { return false; }
+    if (!s || s.version !== 1) return false;
+    const boss = BOSSES.find(b => b.id === s.bossId);
+    if (!boss || !['blindSelect', 'playing', 'cashout', 'shop'].includes(s.phase)) return false;
+
+    const jokers = (s.jokerIds || []).map(id => JOKERS.find(j => j.id === id)).filter(Boolean);
+    const shopItems = (s.shopItems || []).map(it => {
+        if (it.kind === 'joker') {
+            const j = JOKERS.find(x => x.id === it.id);
+            return j ? { kind: 'joker', joker: j, sold: it.sold } : null;
+        }
+        const p = PLANETS.find(x => x.hand === it.hand);
+        return p ? { kind: 'planet', planet: p, cost: it.cost, sold: it.sold } : null;
+    }).filter(Boolean);
+
+    const handLevels = Object.fromEntries(Object.keys(HAND_TYPES).map(k => [k, s.handLevels?.[k] || 1]));
+
+    state = {
+        phase: s.phase,
+        ante: s.ante,
+        round: s.round,
+        blindIndex: s.blindIndex,
+        boss,
+        money: s.money,
+        jokers,
+        handLevels,
+        deck: s.deck || [],
+        hand: s.hand || [],
+        played: [],
+        selected: new Set(),
+        handsLeft: s.handsLeft,
+        discardsLeft: s.discardsLeft,
+        roundScore: s.roundScore,
+        target: s.target,
+        sortMode: s.sortMode || 'rank',
+        shopItems,
+        endless: !!s.endless,
+        bestHandScore: s.bestHandScore || 0,
+    };
+    return true;
+}
+
+function resume() {
+    switch (state.phase) {
+        case 'blindSelect': showBlindSelect(); break;
+        case 'shop': renderAll(); renderShop(); break;
+        case 'cashout': renderAll(); winRound(); break; // winRound is pure until Cash Out is clicked
+        default: renderAll(); break;                    // playing
+    }
+}
+
 function newRun() {
+    clearSave();
     state = {
         phase: 'blindSelect',          // blindSelect | playing | scoring | cashout | shop | gameover | won
         ante: 1,
@@ -201,6 +298,7 @@ function startRound() {
     drawToFull();
     hideOverlay();
     renderAll();
+    save();
 }
 
 function selectedCards() {
@@ -321,6 +419,7 @@ async function playHand() {
     drawToFull();
     state.phase = 'playing';
     renderAll();
+    save();
 }
 
 function jokerEl(index) {
@@ -359,6 +458,7 @@ function discardSelected() {
     drawToFull();
     beep(300, 0.08, 'sawtooth', 0.08);
     renderAll();
+    save();
 }
 
 // ---------- round end / economy ----------
@@ -401,10 +501,12 @@ function winRound() {
         state.money += payout;
         openShop();
     };
+    save();
 }
 
 function gameOver() {
     state.phase = 'gameover';
+    clearSave();
     beep(220, 0.3, 'sawtooth'); setTimeout(() => beep(160, 0.5, 'sawtooth'), 250);
     overlayRenderer = gameOver;
     showOverlay(`
@@ -423,6 +525,7 @@ function gameOver() {
 
 function winRun() {
     state.phase = 'won';
+    clearSave();
     beep(523, 0.15); setTimeout(() => beep(659, 0.15), 150); setTimeout(() => beep(784, 0.3), 300);
     overlayRenderer = winRun;
     showOverlay(`
@@ -532,6 +635,7 @@ function renderShop() {
         renderShop();
     };
     $('#btn-next').onclick = () => advanceBlind(false);
+    save();
 }
 
 // ---------- blind progression ----------
@@ -578,6 +682,7 @@ function showBlindSelect() {
             <div class="blind-row">${cells}</div>
         </div>`);
     $('#btn-play-blind').onclick = startRound;
+    save();
 }
 
 // ---------- rendering ----------
@@ -687,6 +792,19 @@ function hideOverlay() {
     $('#overlay').innerHTML = '';
 }
 
+// re-open whatever overlay the current phase requires (after a temporary overlay closes)
+function restoreOverlayForPhase() {
+    hideOverlay();
+    switch (state.phase) {
+        case 'blindSelect': showBlindSelect(); break;
+        case 'shop': renderShop(); break;
+        case 'cashout': winRound(); break;
+        case 'gameover': gameOver(); break;
+        case 'won': winRun(); break;
+        // playing/scoring: no overlay
+    }
+}
+
 function showHandLevels() {
     overlayRenderer = showHandLevels;
     const rows = Object.keys(HAND_TYPES).map(name => {
@@ -696,11 +814,20 @@ function showHandLevels() {
     }).join('');
     showOverlay(`<div class="panel hand-levels"><h2>${t('pokerHandsTitle')}</h2>${rows}
         <button class="btn btn-blue" id="btn-close-hl">${t('close')}</button></div>`);
-    $('#btn-close-hl').onclick = () => {
-        hideOverlay();
-        if (state.phase === 'shop') renderShop();
-        else if (state.phase === 'blindSelect') showBlindSelect();
-    };
+    $('#btn-close-hl').onclick = restoreOverlayForPhase;
+}
+
+function confirmNewRun() {
+    if (state.phase === 'scoring') return; // don't interrupt the animation
+    overlayRenderer = confirmNewRun;
+    showOverlay(`<div class="panel confirm-newrun">
+        <h2>${t('confirmNewRunTitle')}</h2>
+        <p>${t('confirmNewRunText')}</p>
+        <button class="btn btn-red big" id="btn-confirm-newrun">${t('newRun')}</button>
+        <button class="btn btn-dark big" id="btn-cancel-newrun">${t('cancel')}</button>
+    </div>`);
+    $('#btn-confirm-newrun').onclick = newRun;
+    $('#btn-cancel-newrun').onclick = restoreOverlayForPhase;
 }
 
 // ---------- help drawer (always available) ----------
@@ -746,6 +873,8 @@ document.addEventListener('DOMContentLoaded', () => {
     $('#btn-help-close').onclick = toggleHelp;
     $('#btn-lang-de').onclick = () => setLang('de');
     $('#btn-lang-en').onclick = () => setLang('en');
+    $('#btn-newrun-top').onclick = confirmNewRun;
     applyStaticI18n();
-    newRun();
+    if (loadSave()) resume();
+    else newRun();
 });

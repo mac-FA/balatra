@@ -79,6 +79,9 @@ const STRINGS = {
         close: 'Close',
         pokerHandsTitle: 'Poker Hands',
         howToPlay: 'How to play',
+        confirmNewRunTitle: 'Start a new run?',
+        confirmNewRunText: 'Your current run will be deleted.',
+        cancel: 'Cancel',
         rulesHtml: `
             <h3>🎯 Goal</h3>
             <p>Beat the blind's target score before you run out of hands. A run has 8 antes, each with three blinds: Small Blind, Big Blind and a <b>Boss Blind</b> with a special rule.</p>
@@ -153,6 +156,9 @@ const STRINGS = {
         close: 'Schließen',
         pokerHandsTitle: 'Pokerhände',
         howToPlay: 'Anleitung',
+        confirmNewRunTitle: 'Neuen Versuch starten?',
+        confirmNewRunText: 'Dein aktueller Lauf wird gelöscht.',
+        cancel: 'Abbrechen',
         rulesHtml: `
             <h3>🎯 Ziel</h3>
             <p>Erreiche die Mindestpunktzahl des Blinds, bevor deine Hände aufgebraucht sind. Ein Lauf hat 8 Antes mit je drei Blinds: Kleiner Blind, Großer Blind und ein <b>Boss-Blind</b> mit Sonderregel.</p>
