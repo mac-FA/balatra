@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balatra</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app">
+        <aside id="sidebar">
+            <div class="side-top">
+                <h1 class="logo">BALATRA</h1>
+                <div class="top-btns">
+                    <button id="btn-lang-de" class="btn-lang">DE</button>
+                    <button id="btn-lang-en" class="btn-lang">EN</button>
+                    <button id="btn-mute" class="icon-btn" title="Sound">🔊</button>
+                </div>
+            </div>
+
+            <div class="blind-box">
+                <div id="blind-name" class="blind-name">—</div>
+                <div id="boss-desc" class="boss-desc"></div>
+                <div class="target-row">
+                    <span class="label" data-i18n="scoreAtLeast">Score at least</span>
+                    <span id="target" class="target">—</span>
+                </div>
+            </div>
+
+            <div class="score-box">
+                <div class="label" data-i18n="roundScore">Round score</div>
+                <div id="round-score" class="round-score">0</div>
+            </div>
+
+            <div class="playbox">
+                <div id="hand-name" class="hand-name"></div>
+                <div class="chips-mult">
+                    <span id="score-chips" class="chips-c">0</span>
+                    <span class="times">×</span>
+                    <span id="score-mult" class="mult-c">0</span>
+                </div>
+                <div id="score-total" class="score-total"></div>
+            </div>
+
+            <div class="counters">
+                <div class="counter"><span class="label" data-i18n="hands">Hands</span><b id="hands-left" class="hands-c">4</b></div>
+                <div class="counter"><span class="label" data-i18n="discards">Discards</span><b id="discards-left" class="discards-c">3</b></div>
+            </div>
+
+            <div class="counters">
+                <div class="counter money-box"><span class="label" data-i18n="money">Money</span><b id="money-display" class="money">$4</b></div>
+                <div class="counter"><span class="label" data-i18n="ante">Ante</span><b id="ante-display">1 / 8</b></div>
+                <div class="counter"><span class="label" data-i18n="round">Round</span><b id="round-display">0</b></div>
+            </div>
+
+            <button id="btn-hand-levels" class="btn btn-dark" data-i18n="pokerHands">Poker Hands ℹ</button>
+        </aside>
+
+        <main id="table">
+            <div id="jokers" class="joker-row"></div>
+            <div id="played" class="played-row"></div>
+            <div id="hand" class="hand-row"></div>
+            <div id="controls">
+                <button id="btn-play" class="btn btn-blue big" disabled>Play Hand</button>
+                <div class="sort-group">
+                    <span class="label" data-i18n="sort">Sort</span>
+                    <button id="btn-sort-rank" class="btn btn-dark small" data-i18n="sortRank">Rank</button>
+                    <button id="btn-sort-suit" class="btn btn-dark small" data-i18n="sortSuit">Suit</button>
+                </div>
+                <button id="btn-discard" class="btn btn-red big" disabled>Discard</button>
+            </div>
+            <div id="deck-info"><span class="label" data-i18n="deck">Deck</span>: <span id="deck-count">52 / 52</span></div>
+        </main>
+    </div>
+
+    <button id="btn-help" title="How to play">❓</button>
+    <div id="help-drawer">
+        <button id="btn-help-close" class="btn btn-red small">✕</button>
+        <div id="help-content"></div>
+    </div>
+
+    <div id="overlay"></div>
+
+    <script src="js/i18n.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
